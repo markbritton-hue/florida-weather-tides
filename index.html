@@ -84,9 +84,19 @@
       <i class="fa-solid fa-hurricane me-2"></i>National Hurricane Center: storm tracks &amp; forecasts
       <i class="fa-solid fa-arrow-up-right-from-square ms-2 small"></i></a>
 
-    <a class="btn btn-primary w-100 mb-3" href="https://palmislandtran.wpenginepowered.com/rates/" target="_blank" rel="noopener">
-      <i class="fa-solid fa-ferry me-2"></i>Palm Island Ferry schedule &amp; rates
-      <i class="fa-solid fa-arrow-up-right-from-square ms-2 small"></i></a>
+    <div class="card shadow-sm mb-3"><div class="card-body">
+      <h2 class="h6 text-uppercase text-muted"><i class="fa-solid fa-ferry me-1"></i>Palm Island Ferry hours</h2>
+      <table class="table table-sm mb-2" id="ferryHours"><tbody>
+        <tr data-d="0,1,2,3,4"><td>Sunday – Thursday</td><td class="text-end">6:30 AM – 10:00 PM</td></tr>
+        <tr data-d="5"><td>Friday</td><td class="text-end">6:30 AM – 11:00 PM</td></tr>
+        <tr data-d="6"><td>Saturday</td><td class="text-end">6:30 AM – 12:00 AM</td></tr>
+      </tbody></table>
+      <div class="small text-muted mb-3">Hours from the Palm Island Resort FAQ; the ferry runs later on Super Bowl Sunday (until 11 PM). Hours can change, so confirm before you travel:
+        <a href="tel:+19416978809">941-697-8809</a>.</div>
+      <a class="btn btn-primary w-100" href="https://palmislandtran.wpenginepowered.com/rates/" target="_blank" rel="noopener">
+        <i class="fa-solid fa-ferry me-2"></i>Palm Island Ferry schedule &amp; rates
+        <i class="fa-solid fa-arrow-up-right-from-square ms-2 small"></i></a>
+    </div></div>
 
     <p class="text-center small text-white-50">Weather: Open-Meteo · Tides: NOAA CO-OPS predictions (not for navigation)</p>
   </div>
@@ -419,6 +429,10 @@ async function loadTides(lat, lon) {
       + `<span>${p.t.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</span><span>${p.h.toFixed(1)} ft</span></div>`).join("")
     + `</div></div>`).join("");
 }
+
+// Highlight today's row in the ferry hours table
+(() => { const d = String(new Date().getDay());
+  document.querySelectorAll("#ferryHours tr").forEach(r => { if (r.dataset.d.split(",").includes(d)) r.classList.add("table-primary", "fw-semibold"); }); })();
 
 // PWA: offline shell + install button
 if ("serviceWorker" in navigator) {
