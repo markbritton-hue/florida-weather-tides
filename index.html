@@ -80,6 +80,42 @@
       <div id="tides" class="row g-2"></div>
     </div></div>
 
+    <div class="card shadow-sm mb-3"><div class="card-body">
+      <h2 class="h6 text-uppercase text-muted"><i class="fa-solid fa-fish me-1"></i>Fishing tips</h2>
+      <div class="accordion" id="fishAcc">
+        <div class="accordion-item">
+          <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#fishChannel">
+            <i class="fa-solid fa-anchor me-2"></i>Channel (Intracoastal &amp; sounds)</button></h3>
+          <div id="fishChannel" class="accordion-collapse collapse" data-bs-parent="#fishAcc"><div class="accordion-body small">
+            <div id="fishChannelNow" class="alert alert-info py-2"></div>
+            <ul class="ps-3 mb-0">
+              <li><strong>Moving water wins.</strong> Fish the hour or two either side of a tide change; current is strongest between tides and slack water is usually slow.</li>
+              <li><strong>Where:</strong> dock and bridge pilings, mangrove shorelines, oyster bars, channel edges and drop-offs, and grass flats on a rising tide.</li>
+              <li><strong>Common winter catches:</strong> sheepshead (pilings and docks), redfish, spotted seatrout, black drum, mangrove snapper. Snook feed on warm days but slow down in cold snaps.</li>
+              <li><strong>Baits:</strong> live shrimp, fiddler crabs (sheepshead), scaled sardines or pilchards, and soft-plastic or jig-head lures.</li>
+              <li><strong>After a cold front:</strong> fish slow and deeper, around midday when the water is warmest.</li>
+            </ul>
+          </div></div>
+        </div>
+        <div class="accordion-item">
+          <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#fishOcean">
+            <i class="fa-solid fa-umbrella-beach me-2"></i>Ocean side (Gulf beach &amp; nearshore)</button></h3>
+          <div id="fishOcean" class="accordion-collapse collapse" data-bs-parent="#fishAcc"><div class="accordion-body small">
+            <div id="fishOceanNow" class="alert alert-info py-2"></div>
+            <ul class="ps-3 mb-0">
+              <li><strong>Surf and beach:</strong> work sandy troughs, sandbar edges and the first deeper gutter. Dawn and dusk are usually best.</li>
+              <li><strong>Common catches:</strong> pompano, whiting, Spanish mackerel (cooler months), redfish and snook near the beach, plus sharks, so handle with care.</li>
+              <li><strong>Baits:</strong> sand fleas, fresh shrimp pieces, pompano jigs, and small spoons or jigs for mackerel.</li>
+              <li><strong>Nearshore by boat:</strong> artificial reefs, ledges and hard bottom hold snapper and grouper. Check open seasons first.</li>
+              <li><strong>Safety:</strong> check rip current alerts above, wear a life jacket, and watch the sea state. The Gulf side can turn rough fast when the wind builds.</li>
+            </ul>
+          </div></div>
+        </div>
+      </div>
+      <div class="small text-muted mt-2">Size limits, bag limits, seasons and licence rules change. Check
+        <a href="https://myfwc.com/fishing/" target="_blank" rel="noopener">FWC fishing regulations</a> before you keep any fish.</div>
+    </div></div>
+
     <a class="btn btn-danger w-100 mb-3" href="https://www.nhc.noaa.gov/" target="_blank" rel="noopener">
       <i class="fa-solid fa-hurricane me-2"></i>National Hurricane Center: storm tracks &amp; forecasts
       <i class="fa-solid fa-arrow-up-right-from-square ms-2 small"></i></a>
@@ -113,6 +149,7 @@ const WMO = {0:["Clear","fa-sun"],1:["Mostly clear","fa-sun"],2:["Partly cloudy"
 const NIGHT = {"fa-sun":"fa-moon","fa-cloud-sun":"fa-cloud-moon","fa-cloud-sun-rain":"fa-cloud-moon-rain"};
 const wmo = (c, day=1) => { const w = WMO[c] || ["—","fa-cloud"]; return day ? w : [w[0], NIGHT[w[1]] || w[1]]; };
 const $ = id => document.getElementById(id);
+const cond = {wind:null, gust:null, tide:null};   // live conditions that feed the fishing tips
 const tm = t => new Date(t).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
 const compass = d => ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"][Math.round(d/22.5)%16];
 
@@ -134,7 +171,9 @@ function locate() {
 async function load(lat, lon, label) {
   setStatus("Loading weather and tides…");
   try {
+    cond.tide = null;
     await Promise.all([loadWeather(lat, lon, label), loadTides(lat, lon), loadAlerts(lat, lon)]);
+    renderFishing();
     setStatus(""); $("app").classList.remove("d-none");
     loadRadar(lat, lon);   // after the page is visible: Leaflet needs a laid-out container. Best-effort.
   } catch (e) { console.error(e); setStatus("Could not load data: " + e.message, "danger"); }
@@ -159,6 +198,23 @@ function radarPlay(on) {
   };
   radarTimer = setTimeout(step, 600);
 }
+// ---- Fishing tips: "right now" line for each section from the live tide stage and wind ------------
+function renderFishing() {
+  const w = cond.wind, g = cond.gust, t = cond.tide;
+  const rough = w != null && (w > 15 || (g != null && g >= 22)), breezy = w != null && w > 10;
+  const tideLine = (inc, out) => t ? `<strong>${t.hi ? "Incoming" : "Outgoing"} tide</strong> (next ${t.hi ? "high" : "low"} at ${tm(t.time)}). ${t.hi ? inc : out} ` : "";
+  const windNow = w == null ? "" : `Wind ${Math.round(w)} mph${g != null ? `, gusts ${Math.round(g)}` : ""}. `;
+  $("fishChannelNow").innerHTML = "<i class='fa-solid fa-clock me-1'></i><strong>Right now:</strong> "
+    + tideLine("Rising water often pushes bait onto flats and up mangrove shorelines.",
+               "Falling water often pulls bait out of the mangroves; try cuts, channel mouths and drop-offs where it funnels.")
+    + windNow + (rough ? "It's windy, so stay in the lee of shorelines and docks." : "Channels are usually fishable and sheltered in this wind.");
+  $("fishOceanNow").innerHTML = "<i class='fa-solid fa-clock me-1'></i><strong>Right now:</strong> "
+    + tideLine("Fish often move closer to the beach and into the troughs on a rising tide.",
+               "On a falling tide try the deeper troughs and sandbar edges.")
+    + windNow + (rough ? "Rough conditions: small boats should stay in the channel, and surf fishing will be hard."
+                : breezy ? "A bit choppy for small boats; surf fishing is fine." : "Gulf side looks fairly calm; good for the beach or a short run offshore.");
+}
+
 // ---- Rain banner from actual radar -------------------------------------------------------------
 // Reads RainViewer's rendered radar tiles (pixels with colour = echo) around the user's position.
 const RV_Z = 7, RV_TS = 512, NEAR_KM = 48;          // 48 km = 30 mi search radius
@@ -316,6 +372,7 @@ async function loadWeather(lat, lon, label) {
   const r = await fetch(u); if (!r.ok) throw new Error("weather " + r.status);
   const d = await r.json(), c = d.current;
   showRain(c, d.minutely_15);
+  cond.wind = c.wind_speed_10m; cond.gust = c.wind_gusts_10m;
   $("place").textContent = `${label} · ${lat.toFixed(2)}, ${lon.toFixed(2)}`;
   $("temp").textContent = Math.round(c.temperature_2m) + "°";
   const [txt, ic] = wmo(c.weather_code, c.is_day);
@@ -406,7 +463,7 @@ async function loadTides(lat, lon) {
   for (const s of st) { const d = km(lat, lon, s.lat, s.lon); if (d < bd) { bd = d; best = s; } }
   if (!best || bd > 100) {
     $("tideStation").textContent = "No tide station within 100 km of this location.";
-    $("tideNext").textContent = ""; $("tides").innerHTML = ""; return;
+    $("tideNext").textContent = ""; $("tides").innerHTML = ""; cond.tide = null; return;
   }
   const f = d => d.getFullYear() + String(d.getMonth()+1).padStart(2,"0") + String(d.getDate()).padStart(2,"0");
   const start = new Date(); start.setHours(0,0,0,0);
@@ -417,6 +474,7 @@ async function loadTides(lat, lon) {
   $("tideStation").textContent = `${best.name}, ${best.state} · station ${best.id} · ${Math.round(bd*0.621)} mi away · heights in ft (MLLW)`;
   const preds = j.predictions.map(p => ({t:new Date(p.t.replace(" ","T")), h:+p.v, hi:p.type==="H"}));
   const nxt = preds.find(p => p.t > new Date());
+  cond.tide = nxt ? {hi:nxt.hi, time:nxt.t} : null;
   $("tideNext").innerHTML = nxt ? `Next <strong class="${nxt.hi?"tide-high":"tide-low"}">${nxt.hi?"high":"low"}</strong> at `
     + `${nxt.t.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})} (${nxt.h.toFixed(1)} ft)` : "";
   const byDay = {};
