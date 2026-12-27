@@ -30,6 +30,7 @@
   <div id="status" class="alert alert-info">Getting your location…</div>
 
   <div id="app" class="d-none">
+    <div id="alerts"></div>
     <div class="card shadow-sm mb-3"><div class="card-body">
       <div class="text-muted small" id="place"></div>
       <div class="d-flex align-items-center gap-3 flex-wrap">
@@ -63,6 +64,7 @@
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 const CITIES = {
   "Miami":[25.7617,-80.1918],"Tampa":[27.9506,-82.4572],"Orlando":[28.5383,-81.3792],
@@ -100,7 +102,7 @@ function locate() {
 async function load(lat, lon, label) {
   setStatus("Loading weather and tides…");
   try {
-    await Promise.all([loadWeather(lat, lon, label), loadTides(lat, lon)]);
+    await Promise.all([loadWeather(lat, lon, label), loadTides(lat, lon), loadAlerts(lat, lon)]);
     setStatus(""); $("app").classList.remove("d-none");
   } catch (e) { console.error(e); setStatus("Could not load data: " + e.message, "danger"); }
 }
@@ -141,6 +143,46 @@ async function loadWeather(lat, lon, label) {
       + `<div class="small text-primary me-3">${dl.precipitation_probability_max[i]}%</div>`
       + `<div>${Math.round(dl.temperature_2m_max[i])}° <span class="text-muted">${Math.round(dl.temperature_2m_min[i])}°</span></div></div>`;
   }).join("");
+}
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const SEV_RANK = {Extreme:0, Severe:1, Moderate:2, Minor:3, Unknown:4};
+const SEV_CLASS = {Extreme:"danger", Severe:"danger", Moderate:"warning", Minor:"info", Unknown:"secondary"};
+const STORM_RE = /hurricane|tropical|storm surge|typhoon|tornado|thunderstorm|flood|waterspout|marine|surf|rip current|wind/i;
+
+// Alerts are best-effort: a failure here must never block weather or tides.
+async function loadAlerts(lat, lon) {
+  const box = $("alerts");
+  try {
+    const r = await fetch(`https://api.weather.gov/alerts/active?point=${lat.toFixed(4)},${lon.toFixed(4)}`,
+      {headers:{Accept:"application/geo+json"}});
+    if (!r.ok) throw new Error("alerts " + r.status);
+    const feats = (await r.json()).features || [];
+    if (!feats.length) {
+      box.innerHTML = `<div class="alert alert-success py-2 mb-3"><i class="fa-solid fa-circle-check me-2"></i>No active weather alerts for this location.</div>`;
+      return;
+    }
+    const list = feats.map(f => f.properties).sort((a,b) =>
+      (SEV_RANK[a.severity] ?? 4) - (SEV_RANK[b.severity] ?? 4));
+    box.innerHTML = list.map((a, i) => {
+      const cls = SEV_CLASS[a.severity] || "secondary";
+      const hurricane = /hurricane|tropical|storm surge/i.test(a.event);
+      const icon = hurricane ? "fa-hurricane" : STORM_RE.test(a.event) ? "fa-cloud-bolt" : "fa-triangle-exclamation";
+      const until = a.expires || a.ends;
+      return `<div class="alert alert-${cls} mb-2 ${hurricane ? "border border-3 border-danger" : ""}">`
+        + `<div class="d-flex justify-content-between align-items-start gap-2">`
+        + `<div><i class="fa-solid ${icon} me-2"></i><strong>${esc(a.event)}</strong>`
+        + (until ? `<div class="small">Until ${esc(new Date(until).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"}))}</div>` : "")
+        + `<div class="small">${esc(a.headline || "")}</div></div>`
+        + `<button class="btn btn-sm btn-outline-dark flex-shrink-0" data-bs-toggle="collapse" data-bs-target="#alertBody${i}">Details</button></div>`
+        + `<div class="collapse mt-2 small" id="alertBody${i}" style="white-space:pre-wrap">${esc(a.description)}`
+        + (a.instruction ? `\n\n<strong>What to do:</strong> ${esc(a.instruction)}` : "")
+        + `\n\n<em>${esc(a.senderName || "")}</em></div></div>`;
+    }).join("");
+  } catch (e) {
+    console.warn(e);
+    box.innerHTML = `<div class="alert alert-secondary py-2 mb-3 small">Weather alerts are unavailable right now. Check weather.gov for warnings.</div>`;
+  }
 }
 
 let stationCache = null;
