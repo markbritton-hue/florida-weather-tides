@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Florida Weather &amp; Tides</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+<style>
+  body { background: linear-gradient(180deg,#0b3c5d 0%,#1d6f8f 45%,#e8f4f8 100%) fixed; min-height:100vh; }
+  .card { border:0; border-radius:1rem; }
+  .big-temp { font-size:4rem; font-weight:300; line-height:1; }
+  .hour-scroll { display:flex; gap:.75rem; overflow-x:auto; padding-bottom:.5rem; }
+  .hour { min-width:64px; text-align:center; }
+  .tide-high { color:#0d6efd; } .tide-low { color:#b45309; }
+</style>
+</head>
+<body>
+<div class="container py-3" style="max-width:760px">
+  <div class="d-flex align-items-center justify-content-between text-white mb-3 flex-wrap gap-2">
+    <h1 class="h4 mb-0"><i class="fa-solid fa-sun me-2"></i>Florida Weather &amp; Tides</h1>
+    <div class="d-flex gap-2">
+      <select id="cityPick" class="form-select form-select-sm" style="width:auto">
+        <option value="">Choose a city…</option>
+      </select>
+      <button id="locBtn" class="btn btn-sm btn-light"><i class="fa-solid fa-location-crosshairs"></i> My location</button>
+    </div>
+  </div>
+
+  <div id="status" class="alert alert-info">Getting your location…</div>
+
+  <div id="app" class="d-none">
+    <div class="card shadow-sm mb-3"><div class="card-body">
+      <div class="text-muted small" id="place"></div>
+      <div class="d-flex align-items-center gap-3 flex-wrap">
+        <div class="big-temp" id="temp"></div>
+        <div>
+          <div class="fs-5" id="cond"></div>
+          <div class="text-muted" id="feels"></div>
+        </div>
+      </div>
+      <div class="row text-center mt-3 g-2" id="stats"></div>
+    </div></div>
+
+    <div class="card shadow-sm mb-3"><div class="card-body">
+      <h2 class="h6 text-uppercase text-muted">Next 24 hours</h2>
+      <div class="hour-scroll" id="hourly"></div>
+    </div></div>
+
+    <div class="card shadow-sm mb-3"><div class="card-body">
+      <h2 class="h6 text-uppercase text-muted">7-day forecast</h2>
+      <div id="daily"></div>
+    </div></div>
+
+    <div class="card shadow-sm mb-3"><div class="card-body">
+      <h2 class="h6 text-uppercase text-muted"><i class="fa-solid fa-water me-1"></i>Tides</h2>
+      <div id="tideStation" class="small text-muted mb-2"></div>
+      <div id="tideNext" class="fs-5 mb-2"></div>
+      <div id="tides" class="row g-2"></div>
+    </div></div>
+
+    <p class="text-center small text-white-50">Weather: Open-Meteo · Tides: NOAA CO-OPS predictions (not for navigation)</p>
+  </div>
+</div>
+
+<script>
+const CITIES = {
+  "Miami":[25.7617,-80.1918],"Tampa":[27.9506,-82.4572],"Orlando":[28.5383,-81.3792],
+  "Jacksonville":[30.3322,-81.6557],"Key West":[24.5551,-81.7800],"Pensacola":[30.4213,-87.2169],
+  "Naples":[26.1420,-81.7948],"Daytona Beach":[29.2108,-81.0228],"Fort Lauderdale":[26.1224,-80.1373],
+  "St. Petersburg":[27.7676,-82.6403],"Panama City":[30.1588,-85.6602],"Sarasota":[27.3364,-82.5307]
+};
+const WMO = {0:["Clear","fa-sun"],1:["Mostly clear","fa-sun"],2:["Partly cloudy","fa-cloud-sun"],3:["Overcast","fa-cloud"],
+  45:["Fog","fa-smog"],48:["Fog","fa-smog"],51:["Light drizzle","fa-cloud-rain"],53:["Drizzle","fa-cloud-rain"],55:["Heavy drizzle","fa-cloud-rain"],
+  61:["Light rain","fa-cloud-rain"],63:["Rain","fa-cloud-showers-heavy"],65:["Heavy rain","fa-cloud-showers-heavy"],
+  80:["Showers","fa-cloud-sun-rain"],81:["Showers","fa-cloud-showers-heavy"],82:["Violent showers","fa-cloud-showers-heavy"],
+  95:["Thunderstorm","fa-cloud-bolt"],96:["Thunderstorm, hail","fa-cloud-bolt"],99:["Severe thunderstorm","fa-cloud-bolt"]};
+const wmo = c => WMO[c] || ["—","fa-cloud"];
+const $ = id => document.getElementById(id);
+const compass = d => ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"][Math.round(d/22.5)%16];
+
+const sel = $("cityPick");
+Object.keys(CITIES).forEach(n => sel.add(new Option(n, n)));
+sel.onchange = () => { if (sel.value) load(...CITIES[sel.value], sel.value); };
+$("locBtn").onclick = locate;
+
+function setStatus(msg, cls="info") { const s=$("status"); s.className="alert alert-"+cls; s.textContent=msg; s.classList.toggle("d-none", !msg); }
+
+function locate() {
+  setStatus("Getting your location…");
+  if (!navigator.geolocation) return setStatus("Geolocation not supported. Pick a city above.", "warning");
+  navigator.geolocation.getCurrentPosition(
+    p => load(p.coords.latitude, p.coords.longitude, "Your location"),
+    () => setStatus("Location unavailable. Pick a city above.", "warning"),
+    {timeout:10000, maximumAge:300000});
+}
+
+async function load(lat, lon, label) {
+  setStatus("Loading weather and tides…");
+  try {
+    await Promise.all([loadWeather(lat, lon, label), loadTides(lat, lon)]);
+    setStatus(""); $("app").classList.remove("d-none");
+  } catch (e) { console.error(e); setStatus("Could not load data: " + e.message, "danger"); }
+}
+
+async function loadWeather(lat, lon, label) {
+  const u = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
+    + `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index`
+    + `&hourly=temperature_2m,precipitation_probability,weather_code`
+    + `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset`
+    + `&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=7`;
+  const r = await fetch(u); if (!r.ok) throw new Error("weather " + r.status);
+  const d = await r.json(), c = d.current;
+  $("place").textContent = `${label} · ${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+  $("temp").textContent = Math.round(c.temperature_2m) + "°";
+  const [txt, ic] = wmo(c.weather_code);
+  $("cond").innerHTML = `<i class="fa-solid ${ic} me-2"></i>${txt}`;
+  $("feels").textContent = `Feels like ${Math.round(c.apparent_temperature)}°`;
+  const stat = (k,v) => `<div class="col-6 col-sm-3"><div class="small text-muted">${k}</div><div class="fw-semibold">${v}</div></div>`;
+  $("stats").innerHTML = stat("Wind", `${Math.round(c.wind_speed_10m)} mph ${compass(c.wind_direction_10m)}`)
+    + stat("Gusts", Math.round(c.wind_gusts_10m) + " mph") + stat("Humidity", c.relative_humidity_2m + "%")
+    + stat("UV index", c.uv_index);
+
+  const now = c.time, h = d.hourly, i0 = Math.max(0, h.time.findIndex(t => t >= now));
+  $("hourly").innerHTML = h.time.slice(i0, i0+24).map((t,k) => {
+    const i = i0+k, hr = new Date(t).toLocaleTimeString([], {hour:"numeric"});
+    return `<div class="hour"><div class="small text-muted">${hr}</div><i class="fa-solid ${wmo(h.weather_code[i])[1]} my-1"></i>`
+      + `<div class="fw-semibold">${Math.round(h.temperature_2m[i])}°</div><div class="small text-primary">${h.precipitation_probability[i]}%</div></div>`;
+  }).join("");
+
+  const dl = d.daily;
+  $("daily").innerHTML = dl.time.map((t,i) => {
+    const day = i===0 ? "Today" : new Date(t+"T12:00").toLocaleDateString([], {weekday:"short"});
+    const [tx, icn] = wmo(dl.weather_code[i]);
+    return `<div class="d-flex align-items-center py-2 border-bottom"><div style="width:60px" class="fw-semibold">${day}</div>`
+      + `<div style="width:40px"><i class="fa-solid ${icn}"></i></div><div class="flex-grow-1 small text-muted">${tx}</div>`
+      + `<div class="small text-primary me-3">${dl.precipitation_probability_max[i]}%</div>`
+      + `<div>${Math.round(dl.temperature_2m_max[i])}° <span class="text-muted">${Math.round(dl.temperature_2m_min[i])}°</span></div></div>`;
+  }).join("");
+}
+
+let stationCache = null;
+async function getStations() {
+  if (stationCache) return stationCache;
+  try { const s = localStorage.getItem("flwStations"); if (s) return stationCache = JSON.parse(s); } catch {}
+  const r = await fetch("https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json?type=tidepredictions");
+  if (!r.ok) throw new Error("station list " + r.status);
+  const j = await r.json();
+  stationCache = j.stations.map(s => ({id:s.id, name:s.name, state:s.state, lat:s.lat, lon:s.lng}));
+  try { localStorage.setItem("flwStations", JSON.stringify(stationCache)); } catch {}
+  return stationCache;
+}
+function km(a,b,c,d){const R=6371,p=Math.PI/180,x=(c-a)*p,y=(d-b)*p;
+  const h=Math.sin(x/2)**2+Math.cos(a*p)*Math.cos(c*p)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
+
+async function loadTides(lat, lon) {
+  const st = await getStations();
+  let best = null, bd = 1e9;
+  for (const s of st) { const d = km(lat, lon, s.lat, s.lon); if (d < bd) { bd = d; best = s; } }
+  if (!best || bd > 100) {
+    $("tideStation").textContent = "No tide station within 100 km of this location.";
+    $("tideNext").textContent = ""; $("tides").innerHTML = ""; return;
+  }
+  const f = d => d.getFullYear() + String(d.getMonth()+1).padStart(2,"0") + String(d.getDate()).padStart(2,"0");
+  const start = new Date(); start.setHours(0,0,0,0);
+  const url = `https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=predictions&application=FloridaWeatherApp`
+    + `&begin_date=${f(start)}&range=96&datum=MLLW&station=${best.id}&time_zone=lst_ldt&interval=hilo&units=english&format=json`;
+  const r = await fetch(url); if (!r.ok) throw new Error("tides " + r.status);
+  const j = await r.json(); if (!j.predictions) throw new Error(j.error?.message || "no tide data");
+  $("tideStation").textContent = `${best.name}, ${best.state} · station ${best.id} · ${Math.round(bd*0.621)} mi away · heights in ft (MLLW)`;
+  const preds = j.predictions.map(p => ({t:new Date(p.t.replace(" ","T")), h:+p.v, hi:p.type==="H"}));
+  const nxt = preds.find(p => p.t > new Date());
+  $("tideNext").innerHTML = nxt ? `Next <strong class="${nxt.hi?"tide-high":"tide-low"}">${nxt.hi?"high":"low"}</strong> at `
+    + `${nxt.t.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})} (${nxt.h.toFixed(1)} ft)` : "";
+  const byDay = {};
+  preds.forEach(p => (byDay[p.t.toDateString()] ||= []).push(p));
+  $("tides").innerHTML = Object.entries(byDay).map(([day, list]) =>
+    `<div class="col-12 col-sm-6"><div class="border rounded p-2 h-100"><div class="fw-semibold small mb-1">${
+      new Date(day).toLocaleDateString([], {weekday:"long", month:"short", day:"numeric"})}</div>`
+    + list.map(p => `<div class="d-flex justify-content-between small"><span class="${p.hi?"tide-high":"tide-low"}">`
+      + `<i class="fa-solid fa-arrow-${p.hi?"up":"down"} me-1"></i>${p.hi?"High":"Low"}</span>`
+      + `<span>${p.t.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</span><span>${p.h.toFixed(1)} ft</span></div>`).join("")
+    + `</div></div>`).join("");
+}
+
+locate();
+</script>
+</body>
+</html>
