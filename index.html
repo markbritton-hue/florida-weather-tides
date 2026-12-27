@@ -81,6 +81,11 @@
     </div></div>
 
     <div class="card shadow-sm mb-3"><div class="card-body">
+      <h2 class="h6 text-uppercase text-muted"><i class="fa-solid fa-clock me-1"></i>Best fishing times</h2>
+      <div id="bestBody"></div>
+    </div></div>
+
+    <div class="card shadow-sm mb-3"><div class="card-body">
       <h2 class="h6 text-uppercase text-muted"><i class="fa-solid fa-fish me-1"></i>Fishing tips</h2>
       <div class="accordion" id="fishAcc">
         <div class="accordion-item">
@@ -154,7 +159,7 @@ const WMO = {0:["Clear","fa-sun"],1:["Mostly clear","fa-sun"],2:["Partly cloudy"
 const NIGHT = {"fa-sun":"fa-moon","fa-cloud-sun":"fa-cloud-moon","fa-cloud-sun-rain":"fa-cloud-moon-rain"};
 const wmo = (c, day=1) => { const w = WMO[c] || ["—","fa-cloud"]; return day ? w : [w[0], NIGHT[w[1]] || w[1]]; };
 const $ = id => document.getElementById(id);
-const cond = {wind:null, gust:null, tide:null};   // live conditions that feed the fishing tips
+const cond = {wind:null, gust:null, tide:null, preds:null, sun:null};   // live conditions that feed the fishing sections
 const tm = t => new Date(t).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
 const compass = d => ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"][Math.round(d/22.5)%16];
 
@@ -176,10 +181,11 @@ function locate() {
 async function load(lat, lon, label) {
   setStatus("Loading weather and tides…");
   try {
-    cond.tide = null;
+    cond.tide = null; cond.preds = null;
     await Promise.all([loadWeather(lat, lon, label), loadTides(lat, lon), loadAlerts(lat, lon)]);
     renderFishing();
     renderSeasons(lat, lon);
+    renderBestTimes();
     setStatus(""); $("app").classList.remove("d-none");
     loadRadar(lat, lon);   // after the page is visible: Leaflet needs a laid-out container. Best-effort.
   } catch (e) { console.error(e); setStatus("Could not load data: " + e.message, "danger"); }
@@ -219,6 +225,51 @@ function renderFishing() {
                "On a falling tide try the deeper troughs and sandbar edges.")
     + windNow + (rough ? "Rough conditions: small boats should stay in the channel, and surf fishing will be hard."
                 : breezy ? "A bit choppy for small boats; surf fishing is fine." : "Gulf side looks fairly calm; good for the beach or a short run offshore.");
+}
+
+// ---- Best fishing times: moving water around each tide change, ranked by sunrise/sunset overlap ------
+// Window = 1.5 h either side of each predicted high/low. Prime = overlaps dawn/dusk (sunrise -45/+75 min,
+// sunset -75/+45 min); Good = other daylight; Night = dark. A bigger tide swing means stronger current.
+function renderBestTimes() {
+  const box = $("bestBody"), P = cond.preds, S = cond.sun;
+  if (!P || !P.length || !S) {
+    box.innerHTML = `<div class="small text-muted">Best times need tide predictions from a nearby station, and none is available for this location.</div>`;
+    return;
+  }
+  const MIN = 60000, H = 60 * MIN, now = Date.now(), overlap = (a1, a2, b1, b2) => a1 < b2 && b1 < a2;
+  const swings = P.map((p, i) => Math.max(i ? Math.abs(p.h - P[i - 1].h) : 0, i < P.length - 1 ? Math.abs(P[i + 1].h - p.h) : 0));
+  const strongAt = [...swings].sort((a, b) => a - b)[Math.floor(swings.length * 0.67)];   // top third of swings
+  const today = new Date(), dayName = d => d.toDateString() === today.toDateString() ? "Today"
+    : d.toDateString() === new Date(now + 24 * H).toDateString() ? "Tomorrow" : d.toLocaleDateString([], {weekday:"long"});
+  const wins = P.map((p, i) => {
+    const s = p.t.getTime() - 1.5 * H, e = p.t.getTime() + 1.5 * H, why = [];
+    let prime = false, day = false;
+    for (const d of S) {
+      const r = d.rise.getTime(), st = d.set.getTime();
+      if (overlap(s, e, r - 45 * MIN, r + 75 * MIN)) { prime = true; why.push("sunrise"); }
+      else if (overlap(s, e, st - 75 * MIN, st + 45 * MIN)) { prime = true; why.push("sunset"); }
+      else if (overlap(s, e, r, st)) day = true;
+    }
+    return {p, s, e, why, strong: swings[i] >= strongAt, rating: prime ? "Prime" : day ? "Good" : "Night"};
+  }).filter(w => w.e > now && w.s < now + 48 * H).slice(0, 8);
+  if (!wins.length) { box.innerHTML = `<div class="small text-muted">No upcoming tide windows in the next 48 hours.</div>`; return; }
+  const cls = {Prime:"success", Good:"primary", Night:"secondary"};
+  const fmt = w => `${dayName(new Date(w.s + 1.5 * H))} ${tm(new Date(w.s))} – ${tm(new Date(w.e))}`;
+  const best = wins.find(w => w.rating === "Prime") || wins.find(w => w.rating === "Good");
+  const live = wins.find(w => w.s <= now && w.e > now);
+  const summary = live ? `<strong>Right now</strong> is a ${live.rating.toLowerCase()} window (${live.p.hi ? "high" : "low"} tide ${tm(live.p.t)}).`
+    : best ? `<strong>Next ${best.rating.toLowerCase()} window:</strong> ${fmt(best)}.` : "No daylight windows in the next 48 hours.";
+  box.innerHTML = `<div class="alert alert-success py-2 mb-2">${summary}</div>`
+    + wins.map(w => {
+      const notes = [w.why.length ? `overlaps ${[...new Set(w.why)].join(" &amp; ")}` : "", w.strong ? "bigger tide swing, stronger current" : ""].filter(Boolean).join(" · ");
+      return `<div class="d-flex justify-content-between align-items-start gap-2 py-2 border-bottom">`
+        + `<div><div class="fw-semibold">${fmt(w)}</div>`
+        + `<div class="small text-muted">${w.p.hi ? "High" : "Low"} tide ${tm(w.p.t)} (${w.p.h.toFixed(1)} ft)${notes ? " · " + notes : ""}</div></div>`
+        + `<div class="text-end text-nowrap">${live === w ? `<span class="badge text-bg-warning me-1">NOW</span>` : ""}`
+        + `<span class="badge text-bg-${cls[w.rating]}">${w.rating}</span></div></div>`;
+    }).join("")
+    + `<div class="small text-muted mt-2">Windows run 1½ hours either side of each high or low tide, when water is moving. `
+    + `Prime means the window overlaps sunrise or sunset. Tide predictions only, so wind, weather and bait matter too.</div>`;
 }
 
 // ---- What's in season: FWC rules for Gulf state waters, Charlotte Harbor / Southwest region --------
@@ -450,6 +501,7 @@ async function loadWeather(lat, lon, label) {
   }).join("");
 
   const dl = d.daily;
+  cond.sun = dl.time.map((_, i) => ({rise: new Date(dl.sunrise[i]), set: new Date(dl.sunset[i])}));
   $("daily").innerHTML = dl.time.map((t,i) => {
     const day = i===0 ? "Today" : new Date(t+"T12:00").toLocaleDateString([], {weekday:"short"});
     const [tx, icn] = wmo(dl.weather_code[i]);
@@ -520,7 +572,7 @@ async function loadTides(lat, lon) {
   for (const s of st) { const d = km(lat, lon, s.lat, s.lon); if (d < bd) { bd = d; best = s; } }
   if (!best || bd > 100) {
     $("tideStation").textContent = "No tide station within 100 km of this location.";
-    $("tideNext").textContent = ""; $("tides").innerHTML = ""; cond.tide = null; return;
+    $("tideNext").textContent = ""; $("tides").innerHTML = ""; cond.tide = null; cond.preds = null; return;
   }
   const f = d => d.getFullYear() + String(d.getMonth()+1).padStart(2,"0") + String(d.getDate()).padStart(2,"0");
   const start = new Date(); start.setHours(0,0,0,0);
@@ -532,6 +584,7 @@ async function loadTides(lat, lon) {
   const preds = j.predictions.map(p => ({t:new Date(p.t.replace(" ","T")), h:+p.v, hi:p.type==="H"}));
   const nxt = preds.find(p => p.t > new Date());
   cond.tide = nxt ? {hi:nxt.hi, time:nxt.t} : null;
+  cond.preds = preds;
   $("tideNext").innerHTML = nxt ? `Next <strong class="${nxt.hi?"tide-high":"tide-low"}">${nxt.hi?"high":"low"}</strong> at `
     + `${nxt.t.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})} (${nxt.h.toFixed(1)} ft)` : "";
   const byDay = {};
