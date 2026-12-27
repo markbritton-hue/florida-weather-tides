@@ -28,10 +28,7 @@
   <div class="d-flex align-items-center justify-content-between text-white mb-3 flex-wrap gap-2">
     <h1 class="h4 mb-0"><i class="fa-solid fa-sun me-2"></i>Florida Weather &amp; Tides</h1>
     <div class="d-flex gap-2">
-      <select id="cityPick" class="form-select form-select-sm" style="width:auto">
-        <option value="">Choose a city…</option>
-      </select>
-      <button id="locBtn" class="btn btn-sm btn-light"><i class="fa-solid fa-location-crosshairs"></i> My location</button>
+      <button id="locBtn" class="btn btn-sm btn-light"><i class="fa-solid fa-location-crosshairs"></i> Refresh location</button>
       <button id="installBtn" class="btn btn-sm btn-warning d-none"><i class="fa-solid fa-download"></i> Install</button>
     </div>
   </div>
@@ -79,12 +76,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-const CITIES = {
-  "Miami":[25.7617,-80.1918],"Tampa":[27.9506,-82.4572],"Orlando":[28.5383,-81.3792],
-  "Jacksonville":[30.3322,-81.6557],"Key West":[24.5551,-81.7800],"Pensacola":[30.4213,-87.2169],
-  "Naples":[26.1420,-81.7948],"Daytona Beach":[29.2108,-81.0228],"Fort Lauderdale":[26.1224,-80.1373],
-  "St. Petersburg":[27.7676,-82.6403],"Panama City":[30.1588,-85.6602],"Sarasota":[27.3364,-82.5307]
-};
 const WMO = {0:["Clear","fa-sun"],1:["Mostly clear","fa-sun"],2:["Partly cloudy","fa-cloud-sun"],3:["Overcast","fa-cloud"],
   45:["Fog","fa-smog"],48:["Fog","fa-smog"],51:["Light drizzle","fa-cloud-rain"],53:["Drizzle","fa-cloud-rain"],55:["Heavy drizzle","fa-cloud-rain"],
   61:["Light rain","fa-cloud-rain"],63:["Rain","fa-cloud-showers-heavy"],65:["Heavy rain","fa-cloud-showers-heavy"],
@@ -96,19 +87,18 @@ const $ = id => document.getElementById(id);
 const tm = t => new Date(t).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
 const compass = d => ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"][Math.round(d/22.5)%16];
 
-const sel = $("cityPick");
-Object.keys(CITIES).forEach(n => sel.add(new Option(n, n)));
-sel.onchange = () => { if (sel.value) load(...CITIES[sel.value], sel.value); };
 $("locBtn").onclick = locate;
 
 function setStatus(msg, cls="info") { const s=$("status"); s.className="alert alert-"+cls; s.textContent=msg; s.classList.toggle("d-none", !msg); }
 
 function locate() {
   setStatus("Getting your location…");
-  if (!navigator.geolocation) return setStatus("Geolocation not supported. Pick a city above.", "warning");
+  if (!navigator.geolocation) return setStatus("This browser can't provide your location.", "warning");
   navigator.geolocation.getCurrentPosition(
     p => load(p.coords.latitude, p.coords.longitude, "Your location"),
-    () => setStatus("Location unavailable. Pick a city above.", "warning"),
+    err => setStatus(err.code === 1
+      ? "Location permission is blocked. Allow location for this site in your browser settings, then tap Refresh location."
+      : "Couldn't get your location. Check that location services are on, then tap Refresh location.", "warning"),
     {timeout:10000, maximumAge:300000});
 }
 
