@@ -38,6 +38,7 @@
   <div id="app" class="d-none">
     <div id="alerts"></div>
     <div class="card shadow-sm mb-3"><div class="card-body">
+      <div id="rain" class="rounded-4 px-3 py-2 mb-3 d-inline-flex align-items-center gap-2 fw-semibold"></div>
       <div class="text-muted small" id="place"></div>
       <div class="d-flex align-items-center gap-3 flex-wrap">
         <div class="big-temp" id="temp"></div>
@@ -110,14 +111,41 @@ async function load(lat, lon, label) {
   } catch (e) { console.error(e); setStatus("Could not load data: " + e.message, "danger"); }
 }
 
+// Rain indicator from 15-minute precipitation (inches): raining now / starting soon / none.
+function showRain(c, m) {
+  const el = $("rain"), RAIN = 0.004;                      // ~0.1 mm per 15 min counts as rain
+  const t0 = m && m.time ? Math.max(0, m.time.findIndex(t => t >= c.time)) : 0;
+  const slots = m && m.time ? m.time.slice(t0).map((t, i) => ({t, p: m.precipitation[t0 + i] || 0})) : [];
+  const set = (cls, icon, txt) => { el.className = `rounded-4 px-3 py-2 mb-3 d-inline-flex align-items-center gap-2 fw-semibold ${cls}`;
+    el.innerHTML = `<i class="fa-solid ${icon}"></i>${txt}`; };
+  const raining = c.precipitation > RAIN || (slots[0] && slots[0].p > RAIN);
+  if (raining) {
+    const stop = slots.find(s => s.p <= RAIN);
+    const heavy = Math.max(c.precipitation, slots[0]?.p || 0) * 4 >= 0.3;   // >= 0.3 in/hr
+    set("bg-primary text-white", heavy ? "fa-cloud-showers-heavy" : "fa-cloud-rain",
+      `${heavy ? "Heavy rain" : "Raining"} now` + (stop ? ` · easing around ${tm(stop.t)}` : " · expected to continue 3+ hours"));
+    return;
+  }
+  const start = slots.find(s => s.p > RAIN);
+  if (!slots.length) { set("bg-secondary-subtle text-secondary-emphasis", "fa-sun", "No rain right now"); return; }  // no short-term data
+  if (start) {
+    const mins = Math.max(0, Math.round((new Date(start.t) - new Date(c.time)) / 60000));
+    set("bg-warning text-dark", "fa-umbrella", `Rain expected around ${tm(start.t)}` + (mins ? ` (in ~${mins} min)` : ""));
+  } else {
+    set("bg-success-subtle text-success-emphasis", "fa-sun", "No rain expected in the next 3 hours");
+  }
+}
+
 async function loadWeather(lat, lon, label) {
   const u = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
-    + `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,is_day`
+    + `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,is_day,precipitation`
+    + `&minutely_15=precipitation&forecast_minutely_15=12`
     + `&hourly=temperature_2m,precipitation_probability,weather_code,is_day`
     + `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset`
-    + `&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=7`;
+    + `&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&forecast_days=7`;
   const r = await fetch(u); if (!r.ok) throw new Error("weather " + r.status);
   const d = await r.json(), c = d.current;
+  showRain(c, d.minutely_15);
   $("place").textContent = `${label} · ${lat.toFixed(2)}, ${lon.toFixed(2)}`;
   $("temp").textContent = Math.round(c.temperature_2m) + "°";
   const [txt, ic] = wmo(c.weather_code, c.is_day);
