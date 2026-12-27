@@ -1,0 +1,16 @@
+{
+  "name": "Florida Weather & Tides",
+  "short_name": "FL Weather",
+  "description": "Current weather, forecast, storm alerts and tides for your location in Florida.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b3c5d",
+  "theme_color": "#0b3c5d",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

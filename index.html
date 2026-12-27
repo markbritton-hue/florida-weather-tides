@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Florida Weather &amp; Tides</title>
+<meta name="theme-color" content="#0b3c5d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FL Weather">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
 <style>
@@ -24,6 +32,7 @@
         <option value="">Choose a city…</option>
       </select>
       <button id="locBtn" class="btn btn-sm btn-light"><i class="fa-solid fa-location-crosshairs"></i> My location</button>
+      <button id="installBtn" class="btn btn-sm btn-warning d-none"><i class="fa-solid fa-download"></i> Install</button>
     </div>
   </div>
 
@@ -232,6 +241,15 @@ async function loadTides(lat, lon) {
       + `<span>${p.t.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</span><span>${p.h.toFixed(1)} ft</span></div>`).join("")
     + `</div></div>`).join("");
 }
+
+// PWA: offline shell + install button
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(e => console.warn("SW", e)));
+}
+let installEvt = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; $("installBtn").classList.remove("d-none"); });
+window.addEventListener("appinstalled", () => { installEvt = null; $("installBtn").classList.add("d-none"); });
+$("installBtn").onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $("installBtn").classList.add("d-none"); };
 
 locate();
 </script>
