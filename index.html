@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Florida Weather &amp; Tides</title>
+<title>B&amp;H Florida App</title>
 <meta name="theme-color" content="#0b3c5d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="FL Weather">
+<meta name="apple-mobile-web-app-title" content="B&amp;H Florida">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
@@ -27,7 +27,7 @@
 <body>
 <div class="container py-3" style="max-width:760px">
   <div class="d-flex align-items-center justify-content-between text-white mb-3 flex-wrap gap-2">
-    <h1 class="h4 mb-0"><i class="fa-solid fa-sun me-2"></i>Florida Weather &amp; Tides</h1>
+    <h1 class="h4 mb-0"><i class="fa-solid fa-sun me-2"></i>B&amp;H Florida App</h1>
     <div class="d-flex gap-2">
       <button id="locBtn" class="btn btn-sm btn-light"><i class="fa-solid fa-location-crosshairs"></i> Refresh location</button>
       <button id="installBtn" class="btn btn-sm btn-warning d-none"><i class="fa-solid fa-download"></i> Install</button>
@@ -60,7 +60,7 @@
         <input id="radarSlider" type="range" class="form-range flex-grow-1" min="0" max="0" value="0" aria-label="Radar time">
         <span id="radarTime" class="small text-muted text-nowrap" style="min-width:5.5rem;text-align:right"></span>
       </div>
-      <div class="small text-muted mt-1">Past 90 minutes · green = light rain, yellow/red = heavy · radar by RainViewer</div>
+      <div class="small text-muted mt-1">Past 90 minutes · blue = rain (darker = heavier), yellow/red = heavy · radar by RainViewer</div>
     </div></div>
 
     <div class="card shadow-sm mb-3"><div class="card-body">
@@ -145,13 +145,99 @@ function radarPlay(on) {
   };
   radarTimer = setTimeout(step, 600);
 }
+// ---- Rain banner from actual radar -------------------------------------------------------------
+// Reads RainViewer's rendered radar tiles (pixels with colour = echo) around the user's position.
+const RV_Z = 7, RV_TS = 512, NEAR_KM = 48;          // 48 km = 30 mi search radius
+const setRain = (cls, icon, txt, src) => { const el = $("rain");
+  el.className = `rounded-4 px-3 py-2 mb-3 d-inline-flex align-items-center gap-2 fw-semibold ${cls}`;
+  el.innerHTML = `<i class="fa-solid ${icon}"></i><span>${txt}${src ? ` <small class="fw-normal opacity-75">${src}</small>` : ""}</span>`; };
+function loadImg(url) { return new Promise((res, rej) => { const i = new Image(); i.crossOrigin = "anonymous";
+  i.onload = () => res(i); i.onerror = () => rej(new Error("radar tile")); i.src = url; }); }
+
+// 2x2 tile mosaic (1024 px) positioned so the user's point is >= 256 px from every edge.
+async function radarField(host, frame, lat, lon) {
+  const n = 2 ** RV_Z * RV_TS, s = Math.sin(lat * Math.PI / 180);
+  const wx = (lon + 180) / 360 * n, wy = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n;
+  const tx = Math.floor(wx / RV_TS) + ((wx % RV_TS) < RV_TS / 2 ? -1 : 0);
+  const ty = Math.floor(wy / RV_TS) + ((wy % RV_TS) < RV_TS / 2 ? -1 : 0);
+  const cv = document.createElement("canvas"); cv.width = cv.height = RV_TS * 2;
+  const g = cv.getContext("2d", {willReadFrequently:true});
+  await Promise.all([0, 1].flatMap(dy => [0, 1].map(async dx => {
+    const img = await loadImg(`${host}${frame.path}/${RV_TS}/${RV_Z}/${tx + dx}/${ty + dy}/6/0_0.png`);
+    g.drawImage(img, dx * RV_TS, dy * RV_TS);
+  })));
+  return {px: wx - tx * RV_TS, py: wy - ty * RV_TS, mpp: 40075016.686 * Math.cos(lat * Math.PI / 180) / n,
+          data: g.getImageData(0, 0, cv.width, cv.height).data, w: cv.width, h: cv.height};
+}
+// RainViewer's free tiles always use the "Universal Blue" palette (the colour-scheme URL option is ignored):
+//   tan, semi-transparent  = < ~14 dBZ   (faint echo / clutter)
+//   pale cyan, opaque      = 15-19 dBZ   (drizzle-level, often virga that never reaches the ground)
+//   solid blue (R = 0)     = 20-34 dBZ   (light to moderate rain)  <- counted as rain from here up
+//   yellow -> orange       = 35-44 dBZ   (heavy-ish)    red / pink / white = 45+ dBZ (very heavy)
+function radarAnalyze(f) {
+  const {data, w, h, px, py, mpp} = f;
+  const echo = i => data[i + 3] === 255 && (data[i] <= 5 || data[i] >= 190);
+  const at = (x, y) => (y * w + x) * 4;
+  // At the point: >= 3 rain pixels within ~1.6 km.
+  const rr = Math.max(2, Math.round(1600 / mpp)); let cnt = 0, heavy = 0, mod = 0;
+  for (let y = Math.round(py) - rr; y <= Math.round(py) + rr; y++) for (let x = Math.round(px) - rr; x <= Math.round(px) + rr; x++) {
+    const i = at(x, y); if (!echo(i)) continue; cnt++;
+    const R = data[i], G = data[i + 1], Bl = data[i + 2];
+    if ((R >= 190 && G < 120) || (R >= 250 && Bl > 200)) heavy++; else if (R >= 250) mod++;
+  }
+  const here = cnt >= 3 ? (heavy >= 2 ? "heavy" : mod >= 2 ? "moderate" : "light") : null;
+  // Nearest echo cell: 4x4-pixel blocks with >= 4 echo pixels count as a cell (ignores stray clutter specks).
+  let best = Infinity, bx = 0, by = 0; const B = 4;
+  for (let cy = 0; cy < h; cy += B) for (let cx = 0; cx < w; cx += B) {
+    let k = 0; for (let y = cy; y < cy + B; y++) for (let x = cx; x < cx + B; x++) if (echo(at(x, y))) k++;
+    if (k < 4) continue;
+    const d = Math.hypot(cx + B / 2 - px, cy + B / 2 - py); if (d < best) { best = d; bx = cx + B / 2; by = cy + B / 2; }
+  }
+  const km = best === Infinity ? null : best * mpp / 1000;
+  const brg = km == null ? null : (Math.atan2(bx - px, -(by - py)) * 180 / Math.PI + 360) % 360;
+  return {here, km, brg};
+}
+async function radarBanner(j, lat, lon) {
+  const past = j.radar?.past || []; if (!past.length) throw new Error("no frames");
+  const now = past[past.length - 1], before = past[Math.max(0, past.length - 4)];   // ~30 min earlier
+  const [fNow, fBefore] = await Promise.all([radarField(j.host, now, lat, lon), radarField(j.host, before, lat, lon)]);
+  const a = radarAnalyze(fNow), b = radarAnalyze(fBefore);
+  const src = `radar ${tm(new Date(now.time * 1000))}`;
+  const stale = Date.now() / 1000 - now.time > 25 * 60;
+  const tail = stale ? " · radar data delayed" : "";
+  if (a.here) {
+    const heavy = a.here === "heavy";
+    setRain("bg-primary text-white", heavy ? "fa-cloud-showers-heavy" : "fa-cloud-rain",
+      `${a.here[0].toUpperCase() + a.here.slice(1)} rain over you now${tail}`, src);
+  } else if (a.km != null && a.km <= NEAR_KM) {
+    const mi = Math.max(1, Math.round(a.km * 0.621)), dir = compass(a.brg);
+    const d = b.km == null ? null : b.km - a.km;                        // km closer than 30 min ago
+    const trend = b.km == null ? "just developing" : d > 3 ? "approaching" : d < -3 ? "moving away" : "holding steady";
+    set2(trend, `Rain ${mi} mi ${dir} · ${trend}${tail}`, src);
+  } else {
+    setRain("bg-success-subtle text-success-emphasis", "fa-sun", `No rain on radar within 30 mi${tail}`, src);
+  }
+}
+const set2 = (trend, txt, src) => trend === "moving away"
+  ? setRain("bg-info-subtle text-info-emphasis", "fa-cloud-sun-rain", txt, src)
+  : setRain("bg-warning text-dark", "fa-umbrella", txt, src);
+
 async function loadRadar(lat, lon) {
   const msg = $("radarMsg");
+  let j;
   try {
-    if (!window.L) throw new Error("map library unavailable");
     const r = await fetch("https://api.rainviewer.com/public/weather-maps.json");
     if (!r.ok) throw new Error("radar " + r.status);
-    const j = await r.json();
+    j = await r.json();
+  } catch (e) {
+    console.warn(e);
+    msg.textContent = "Radar is unavailable right now.";
+    msg.classList.remove("d-none");
+    return;                                    // the forecast-model rain banner stays as the fallback (labelled as such)
+  }
+  radarBanner(j, lat, lon).catch(e => console.warn("radar banner", e));
+  try {
+    if (!window.L) throw new Error("map library unavailable");
     radarFrames = (j.radar?.past || []).slice(-9);
     if (!radarFrames.length) throw new Error("no radar frames");
     if (!map) {
@@ -186,8 +272,8 @@ function showRain(c, m) {
   const el = $("rain"), RAIN = 0.01;                       // ~0.25 mm per 15 min (about 1 mm/hr): ignores model drizzle noise
   const t0 = m && m.time ? Math.max(0, m.time.findIndex(t => t >= c.time)) : 0;
   const slots = m && m.time ? m.time.slice(t0).map((t, i) => ({t, p: m.precipitation[t0 + i] || 0})) : [];
-  const set = (cls, icon, txt) => { el.className = `rounded-4 px-3 py-2 mb-3 d-inline-flex align-items-center gap-2 fw-semibold ${cls}`;
-    el.innerHTML = `<i class="fa-solid ${icon}"></i>${txt}`; };
+  // Fallback banner (used until/unless radar loads), labelled as a model forecast.
+  const set = (cls, icon, txt) => setRain(cls, icon, txt, "forecast model");
   const raining = c.precipitation > RAIN || (slots[0] && slots[0].p > RAIN);
   if (raining) {
     const stop = slots.find(s => s.p <= RAIN);

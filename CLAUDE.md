@@ -1,4 +1,4 @@
-# Florida Weather & Tides
+# B&H Florida App (weather, radar, alerts & tides)
 
 ## Stack
 - Static client-side web app: HTML + Bootstrap 5 + Font Awesome, vanilla JS, no build step

@@ -1,6 +1,6 @@
 {
-  "name": "Florida Weather & Tides",
-  "short_name": "FL Weather",
+  "name": "B&H Florida App",
+  "short_name": "B&H Florida",
   "description": "Current weather, forecast, storm alerts and tides for your location in Florida.",
   "start_url": "./",
   "scope": "./",
