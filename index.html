@@ -111,6 +111,11 @@
             </ul>
           </div></div>
         </div>
+        <div class="accordion-item">
+          <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#fishSeason">
+            <i class="fa-solid fa-calendar-check me-2"></i>What's in season</button></h3>
+          <div id="fishSeason" class="accordion-collapse collapse" data-bs-parent="#fishAcc"><div class="accordion-body small" id="fishSeasonBody"></div></div>
+        </div>
       </div>
       <div class="small text-muted mt-2">Size limits, bag limits, seasons and licence rules change. Check
         <a href="https://myfwc.com/fishing/" target="_blank" rel="noopener">FWC fishing regulations</a> before you keep any fish.</div>
@@ -174,6 +179,7 @@ async function load(lat, lon, label) {
     cond.tide = null;
     await Promise.all([loadWeather(lat, lon, label), loadTides(lat, lon), loadAlerts(lat, lon)]);
     renderFishing();
+    renderSeasons(lat, lon);
     setStatus(""); $("app").classList.remove("d-none");
     loadRadar(lat, lon);   // after the page is visible: Leaflet needs a laid-out container. Best-effort.
   } catch (e) { console.error(e); setStatus("Could not load data: " + e.message, "danger"); }
@@ -213,6 +219,57 @@ function renderFishing() {
                "On a falling tide try the deeper troughs and sandbar edges.")
     + windNow + (rough ? "Rough conditions: small boats should stay in the channel, and surf fishing will be hard."
                 : breezy ? "A bit choppy for small boats; surf fishing is fine." : "Gulf side looks fairly calm; good for the beach or a short run offshore.");
+}
+
+// ---- What's in season: FWC rules for Gulf state waters, Charlotte Harbor / Southwest region --------
+// Source: myfwc.com species pages, read for December 2026. Seasons change month to month and by region, so the
+// list is only shown for that month and for the Gulf coast between ~Venice and ~Marco/Naples; otherwise it points to FWC.
+const SEASON_MONTH = "2026-12", SEASON_LABEL = "December 2026";
+const IN_SEASON = [  // [species, size, bag / note]
+  ["Redfish (red drum)", "18–27 in", "1 per person (2 per vessel)"],
+  ["Spotted seatrout", "15–19 in (1 over 19 in per vessel)", "3 per person"],
+  ["Sheepshead", "12 in min", "8 per person"],
+  ["Black drum", "14–24 in (1 over 24 in allowed)", "5 per person"],
+  ["Florida pompano", "11 in fork min", "6 per person"],
+  ["Gray (mangrove) snapper", "10 in min", "5 per person (within the snapper total)"],
+  ["Red snapper", "16 in min", "2 per person · open Dec 1–31 only"],
+  ["Red grouper", "20 in min", "2 per person (within the grouper total)"],
+  ["Scamp &amp; yellowmouth grouper", "see FWC for size", "open now · Gulf harvest closes Jan 1"],
+  ["Hogfish", "14 in fork min", "5 per person"],
+  ["Gray triggerfish", "15 in fork min", "1 per person"],
+  ["King mackerel", "24 in fork min", "3 per person"],
+  ["Spanish mackerel", "12 in fork min", "15 per person"],
+  ["Tripletail", "18 in min", "2 per person"],
+  ["Stone crab (claws only)", "2 7/8 in claw min", "1 gallon claws per person · trap registration required"],
+  ["Spiny lobster", "carapace over 3 in", "6 per person · lobster permit required"]
+];
+const CLOSED_NOW = [
+  ["Snook", "closed Dec 1 through the end of February"],
+  ["Gag grouper", "closed until Sept 1, 2027"],
+  ["Greater amberjack", "season ended Oct 13"],
+  ["Bay scallops", "no open harvest zone in this area"]
+];
+function renderSeasons(lat, lon) {
+  const body = $("fishSeasonBody"), now = new Date();
+  const ym = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
+  const inArea = lat >= 26.25 && lat <= 27.08 && lon <= -81.7 && lon >= -83.5;
+  const fwc = `<a href="https://myfwc.com/fishing/saltwater/recreational/" target="_blank" rel="noopener">FWC's species pages</a>`;
+  if (!inArea || ym !== SEASON_MONTH) {
+    body.innerHTML = `<div class="alert alert-secondary mb-0">The in-season list covers <strong>${SEASON_LABEL}</strong> for the Gulf coast of `
+      + `Charlotte Harbor and Southwest Florida only. ${!inArea ? "You're outside that area" : "This month isn't covered yet"}, and seasons change by month and region. `
+      + `Check ${fwc} before keeping any fish.</div>`;
+    return;
+  }
+  body.innerHTML = `<div class="text-muted mb-2">${SEASON_LABEL} · Gulf state waters, Charlotte Harbor / Southwest region (Placida, Boca Grande, Gasparilla Sound)</div>`
+    + `<div class="fw-semibold mb-1"><span class="badge text-bg-success me-1">OPEN</span>In season now</div><ul class="list-unstyled mb-3">`
+    + IN_SEASON.map(([n, s, b]) => `<li class="py-1 border-bottom"><strong>${n}</strong><div class="text-muted">${s} · ${b}</div></li>`).join("")
+    + `</ul><div class="fw-semibold mb-1"><span class="badge text-bg-danger me-1">CLOSED</span>Not in season</div><ul class="list-unstyled mb-3">`
+    + CLOSED_NOW.map(([n, w]) => `<li class="py-1 border-bottom"><strong>${n}</strong> <span class="text-muted">· ${w}</span></li>`).join("")
+    + `</ul><div class="mb-1"><span class="badge text-bg-info me-1">RELEASE</span><strong>Tarpon:</strong> catch and release only. Fish over 40 in must stay in the water. `
+    + `Weighted jigs are banned year-round in Boca Grande Pass.</div>`
+    + `<div class="mb-2"><span class="badge text-bg-warning me-1">CHECK</span><strong>Cobia:</strong> FWC's page shows no season dates, so confirm before keeping one.</div>`
+    + `<div class="text-muted">Reef fish (snapper, grouper, hogfish) from a private boat can require the State Reef Fish Angler designation. `
+    + `Rules read from ${fwc}, which show no revision date, so confirm before you keep fish.</div>`;
 }
 
 // ---- Rain banner from actual radar -------------------------------------------------------------
