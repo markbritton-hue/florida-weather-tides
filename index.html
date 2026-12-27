@@ -276,24 +276,48 @@ function renderBestTimes() {
 // Source: myfwc.com species pages, read for December 2026. Seasons change month to month and by region, so the
 // list is only shown for that month and for the Gulf coast between ~Venice and ~Marco/Naples; otherwise it points to FWC.
 const SEASON_MONTH = "2026-12", SEASON_LABEL = "December 2026";
-const IN_SEASON = [  // [species, size, bag / note]
-  ["Redfish (red drum)", "18–27 in", "1 per person (2 per vessel)"],
-  ["Spotted seatrout", "15–19 in (1 over 19 in per vessel)", "3 per person"],
-  ["Sheepshead", "12 in min", "8 per person"],
-  ["Black drum", "14–24 in (1 over 24 in allowed)", "5 per person"],
-  ["Florida pompano", "11 in fork min", "6 per person"],
-  ["Gray (mangrove) snapper", "10 in min", "5 per person (within the snapper total)"],
-  ["Red snapper", "16 in min", "2 per person · open Dec 1–31 only"],
-  ["Red grouper", "20 in min", "2 per person (within the grouper total)"],
-  ["Scamp &amp; yellowmouth grouper", "see FWC for size", "open now · Gulf harvest closes Jan 1"],
-  ["Hogfish", "14 in fork min", "5 per person"],
-  ["Gray triggerfish", "15 in fork min", "1 per person"],
-  ["King mackerel", "24 in fork min", "3 per person"],
-  ["Spanish mackerel", "12 in fork min", "15 per person"],
-  ["Tripletail", "18 in min", "2 per person"],
-  ["Stone crab (claws only)", "2 7/8 in claw min", "1 gallon claws per person · trap registration required"],
-  ["Spiny lobster", "carapace over 3 in", "6 per person · lobster permit required"]
+const IN_SEASON = [  // [species, size, bag / note, picture key]
+  ["Redfish (red drum)", "18–27 in", "1 per person (2 per vessel)", "redfish"],
+  ["Spotted seatrout", "15–19 in (1 over 19 in per vessel)", "3 per person", "seatrout"],
+  ["Sheepshead", "12 in min", "8 per person", "sheepshead"],
+  ["Black drum", "14–24 in (1 over 24 in allowed)", "5 per person", "blackdrum"],
+  ["Florida pompano", "11 in fork min", "6 per person", "pompano"],
+  ["Gray (mangrove) snapper", "10 in min", "5 per person (within the snapper total)", "graysnapper"],
+  ["Red snapper", "16 in min", "2 per person · open Dec 1–31 only", "redsnapper"],
+  ["Red grouper", "20 in min", "2 per person (within the grouper total)", "redgrouper"],
+  ["Scamp &amp; yellowmouth grouper", "see FWC for size", "open now · Gulf harvest closes Jan 1 · photo shows a scamp", "scamp"],
+  ["Hogfish", "14 in fork min", "5 per person", "hogfish"],
+  ["Gray triggerfish", "15 in fork min", "1 per person", "triggerfish"],
+  ["King mackerel", "24 in fork min", "3 per person", "kingmackerel"],
+  ["Spanish mackerel", "12 in fork min", "15 per person", "spanishmackerel"],
+  ["Tripletail", "18 in min", "2 per person", "tripletail"],
+  ["Stone crab (claws only)", "2 7/8 in claw min", "1 gallon claws per person · trap registration required", "stonecrab"],
+  ["Spiny lobster", "carapace over 3 in", "6 per person · lobster permit required", "lobster"]
 ];
+// Pictures are in /fish, all from Wikimedia Commons under free licences (public domain, CC BY, CC BY-SA).
+const FISH_CREDITS = {
+  redfish:{a:"NOAA", l:"Public domain", p:"https://commons.wikimedia.org/wiki/File:Redfish_or_Red_drum.webp"},
+  seatrout:{a:"Duane Raver, U.S. Fish &amp; Wildlife Service", l:"Public domain", p:"https://commons.wikimedia.org/wiki/File:Spotted_seatrout_fish_cynoscion_nebulosus.jpg"},
+  sheepshead:{a:"Wikimedia Commons", l:"Public domain", p:"https://commons.wikimedia.org/wiki/File:Sheepshead.jpg"},
+  blackdrum:{a:"Smithsonian Environmental Research Center", l:"CC BY 2.0", p:"https://commons.wikimedia.org/wiki/File:Pogonias_cromis_-_SERC.jpg"},
+  pompano:{a:"U.S. Food and Drug Administration", l:"Public domain", p:"https://commons.wikimedia.org/wiki/File:Trachinotus_carolinus_(FDA_236)_(cropped).jpg"},
+  graysnapper:{a:"Clinton &amp; Charles Robertson", l:"CC BY 2.0", p:"https://commons.wikimedia.org/wiki/File:Grey_snapper_-_Lutjanus_griseus.jpg"},
+  redsnapper:{a:"Geeklikepi", l:"CC BY-SA 3.0", p:"https://commons.wikimedia.org/wiki/File:Red_Snapper.jpg"},
+  redgrouper:{a:"NOAA SEFSC Pascagoula Laboratory", l:"Public domain", p:"https://commons.wikimedia.org/wiki/File:Epinephelus_morio1.jpg"},
+  scamp:{a:"D. Weaver, FGBNMS / NOAA", l:"Public domain", p:"https://commons.wikimedia.org/wiki/File:Mycteroperca_phenax.jpg"},
+  hogfish:{a:"Brian Gratwicke", l:"CC BY 2.0", p:"https://commons.wikimedia.org/wiki/File:A_hogfish_is_a_large_wrasse,_Lachnolaimus_maximus.jpg"},
+  triggerfish:{a:"Diego Delso", l:"CC BY-SA 4.0", p:"https://commons.wikimedia.org/wiki/File:Pez_ballesta_(Balistes_capriscus),_Parque_natural_de_la_Arr%C3%A1bida,_Portugal,_2020-07-23,_DD_24.jpg"},
+  kingmackerel:{a:"Unknown author", l:"Public domain", p:"https://commons.wikimedia.org/wiki/File:Scomberomorus_cavalla.png"},
+  spanishmackerel:{a:"NOAA", l:"Public domain", p:"https://commons.wikimedia.org/wiki/File:Spanish_mack_photo3_exp.jpg"},
+  tripletail:{a:"Wikimedia Commons", l:"Public domain", p:"https://commons.wikimedia.org/wiki/File:Lobotes_surinamensis.jpg"},
+  stonecrab:{a:"Andrea Westmoreland", l:"CC BY-SA 2.0", p:"https://commons.wikimedia.org/wiki/File:Juvenile_Stone_Crab_at_Smyrna_Dunes_Park_-_Flickr_-_Andrea_Westmoreland.jpg"},
+  lobster:{a:"Diego Delso", l:"CC BY-SA 4.0", p:"https://commons.wikimedia.org/wiki/File:Langosta_com%C3%BAn_del_Caribe_(Panulirus_argus),_Cozumel,_M%C3%A9xico,_2025-12-20,_DD_70.jpg"}
+};
+const fishRow = ([n, s, b, k]) => { const c = FISH_CREDITS[k];
+  return `<li class="py-2 border-bottom d-flex gap-2 align-items-center">`
+    + `<img src="fish/${k}.jpg" alt="${n.replace(/&amp;/g, "and")}" loading="lazy" width="96" height="72" class="rounded-2 flex-shrink-0 bg-light" style="object-fit:cover" onerror="this.style.display='none'">`
+    + `<div><strong>${n}</strong><div class="text-muted">${s} · ${b}</div>`
+    + `<div class="text-muted" style="font-size:.7rem">Photo: ${c.a} · <a href="${c.p}" target="_blank" rel="noopener">${c.l}</a></div></div></li>`; };
 const CLOSED_NOW = [
   ["Snook", "closed Dec 1 through the end of February"],
   ["Gag grouper", "closed until Sept 1, 2027"],
@@ -313,7 +337,7 @@ function renderSeasons(lat, lon) {
   }
   body.innerHTML = `<div class="text-muted mb-2">${SEASON_LABEL} · Gulf state waters, Charlotte Harbor / Southwest region (Placida, Boca Grande, Gasparilla Sound)</div>`
     + `<div class="fw-semibold mb-1"><span class="badge text-bg-success me-1">OPEN</span>In season now</div><ul class="list-unstyled mb-3">`
-    + IN_SEASON.map(([n, s, b]) => `<li class="py-1 border-bottom"><strong>${n}</strong><div class="text-muted">${s} · ${b}</div></li>`).join("")
+    + IN_SEASON.map(fishRow).join("")
     + `</ul><div class="fw-semibold mb-1"><span class="badge text-bg-danger me-1">CLOSED</span>Not in season</div><ul class="list-unstyled mb-3">`
     + CLOSED_NOW.map(([n, w]) => `<li class="py-1 border-bottom"><strong>${n}</strong> <span class="text-muted">· ${w}</span></li>`).join("")
     + `</ul><div class="mb-1"><span class="badge text-bg-info me-1">RELEASE</span><strong>Tarpon:</strong> catch and release only. Fish over 40 in must stay in the water. `
