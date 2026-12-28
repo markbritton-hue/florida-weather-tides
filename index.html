@@ -119,6 +119,28 @@
           </div></div>
         </div>
         <div class="accordion-item">
+          <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#fishShark">
+            <i class="fa-solid fa-fish-fins me-2"></i>Sharks: what you can keep</button></h3>
+          <div id="fishShark" class="accordion-collapse collapse" data-bs-parent="#fishAcc"><div class="accordion-body small">
+            <div class="alert alert-warning py-2"><strong>Limit: 1 shark per person per day, 2 per vessel.</strong> Florida state waters, same rules statewide. If you can't identify it, treat it as prohibited and release it.</div>
+            <h4 class="h6 text-success"><i class="fa-solid fa-circle-check me-1"></i>OK to keep</h4>
+            <ul class="list-unstyled mb-2" id="sharkKeep"></ul>
+            <div class="mb-3">Also keepable with no minimum: finetooth, smooth dogfish, Florida smoothhound and Gulf smoothhound. Other keepable large sharks (thresher, blue, porbeagle) also need 54 in.</div>
+            <h4 class="h6 text-danger"><i class="fa-solid fa-ban me-1"></i>Prohibited: never keep (examples)</h4>
+            <ul class="list-unstyled mb-2" id="sharkRelease"></ul>
+            <div class="mb-3">Also prohibited: silky, dusky, bignose, night, shortfin mako, sand tiger, sixgill, white, whale, basking, oceanic whitetip, other hammerheads and more. Check the FWC list.</div>
+            <h4 class="h6">Rules to follow</h4>
+            <ul class="ps-3 mb-0">
+              <li><strong>Release prohibited sharks in the water.</strong> Keep the gills submerged. Never bring them onto a boat, pier, bridge or the beach.</li>
+              <li><strong>Hooks:</strong> non-offset, non-stainless circle hooks with natural bait. No treble or multiple hooks with natural bait. Carry a tool that can quickly cut the leader or hook.</li>
+              <li><strong>Keepers:</strong> head, tail and fins stay attached until you land them. Minimum size is fork length (nose to the fork of the tail).</li>
+              <li><strong>From shore (age 16+):</strong> you need the free annual Shore-based Shark Fishing permit after the course at MyFWC.com/SharkCourse. No chumming from the beach.</li>
+              <li><strong>Mako:</strong> shortfin mako can't be kept (federal zero retention too).</li>
+            </ul>
+            <div class="text-muted mt-2" style="font-size:.75rem">Source: <a href="https://myfwc.com/fishing/saltwater/recreational/sharks/" target="_blank" rel="noopener">FWC shark page</a>. It shows no revision date, so confirm before you keep one.</div>
+          </div></div>
+        </div>
+        <div class="accordion-item">
           <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#fishSeason">
             <i class="fa-solid fa-calendar-check me-2"></i>What's in season</button></h3>
           <div id="fishSeason" class="accordion-collapse collapse" data-bs-parent="#fishAcc"><div class="accordion-body small" id="fishSeasonBody"></div></div>
@@ -313,8 +335,38 @@ const FISH_CREDITS = {
   spanishmackerel:{a:"NOAA", l:"Public domain", p:"https://commons.wikimedia.org/wiki/File:Spanish_mack_photo3_exp.jpg"},
   tripletail:{a:"Wikimedia Commons", l:"Public domain", p:"https://commons.wikimedia.org/wiki/File:Lobotes_surinamensis.jpg"},
   stonecrab:{a:"Andrea Westmoreland", l:"CC BY-SA 2.0", p:"https://commons.wikimedia.org/wiki/File:Juvenile_Stone_Crab_at_Smyrna_Dunes_Park_-_Flickr_-_Andrea_Westmoreland.jpg"},
-  lobster:{a:"Diego Delso", l:"CC BY-SA 4.0", p:"https://commons.wikimedia.org/wiki/File:Langosta_com%C3%BAn_del_Caribe_(Panulirus_argus),_Cozumel,_M%C3%A9xico,_2025-12-20,_DD_70.jpg"}
+  lobster:{a:"Diego Delso", l:"CC BY-SA 4.0", p:"https://commons.wikimedia.org/wiki/File:Langosta_com%C3%BAn_del_Caribe_(Panulirus_argus),_Cozumel,_M%C3%A9xico,_2025-12-20,_DD_70.jpg"},
+  sharpnose:{a:"NOAA/NMFS SEFSC", l:"Public domain", p:"https://commons.wikimedia.org/wiki/File:Atlantic_sharpnose_shark_nmfs.jpg"},
+  bonnethead:{a:"D Ross Robertson", l:"Public domain", p:"https://commons.wikimedia.org/wiki/File:Sphyrna_tiburo_SI.jpg"},
+  blacktip:{a:"Albert Kok", l:"CC BY-SA 4.0", p:"https://commons.wikimedia.org/wiki/File:Carcharhinus_limbatus_(2).jpg"},
+  blacknose:{a:"NOAA/NMFS SEFSC", l:"Public domain", p:"https://commons.wikimedia.org/wiki/File:Blacknose_shark_nmfs.jpg"},
+  bullshark:{a:"João D'Andretta", l:"CC BY 4.0", p:"https://commons.wikimedia.org/wiki/File:Bull_shark_(Carcharhinus_leucas).jpg"},
+  nurse:{a:"R Vasconcellos", l:"CC BY 4.0", p:"https://commons.wikimedia.org/wiki/File:Nurse_Shark_(Ginglymostoma_cirratum)_379827271_(centered).jpg"},
+  spinner:{a:"Jean-Lou Justine", l:"CC BY-SA 3.0", p:"https://commons.wikimedia.org/wiki/File:Carcharhinus_brevipinna_JNC3080_Body.JPG"},
+  lemon:{a:"Albert Kok", l:"CC BY-SA 3.0", p:"https://commons.wikimedia.org/wiki/File:Lemonshark.JPG"},
+  hammerhead:{a:"Albert Kok", l:"CC BY-SA 4.0", p:"https://commons.wikimedia.org/wiki/File:Great_hammerhead2.jpg"},
+  tigershark:{a:"Albert Kok", l:"CC BY-SA 3.0", p:"https://commons.wikimedia.org/wiki/File:Tiger_shark.jpg"},
+  sandbar:{a:"Brian Gratwicke", l:"CC BY 2.0", p:"https://commons.wikimedia.org/wiki/File:Carcharhinus_plumbeus_georgia.jpg"}
 };
+const SHARK_KEEP = [
+  ["Atlantic sharpnose", "no minimum size", "sharpnose"],
+  ["Bonnethead", "no minimum size", "bonnethead"],
+  ["Blacktip", "no minimum size", "blacktip"],
+  ["Blacknose", "no minimum size", "blacknose"],
+  ["Bull shark", "54 in fork length minimum", "bullshark"],
+  ["Nurse shark", "54 in fork length minimum", "nurse"],
+  ["Spinner shark", "54 in fork length minimum", "spinner"]
+];
+const SHARK_RELEASE = [
+  ["Lemon shark", "lemon"], ["Tiger shark", "tigershark"],
+  ["Great hammerhead", "hammerhead"], ["Sandbar shark", "sandbar"]
+];
+const sharkCredit = k => { const c = FISH_CREDITS[k];
+  return `<div class="text-muted" style="font-size:.7rem">Photo: ${c.a} · <a href="${c.p}" target="_blank" rel="noopener">${c.l}</a></div>`; };
+document.getElementById("sharkKeep").innerHTML = SHARK_KEEP.map(([n, s, k]) =>
+  `<li class="py-2 border-bottom d-flex gap-2 align-items-center"><img src="fish/${k}.jpg" alt="${n}" loading="lazy" width="96" height="72" class="rounded-2 flex-shrink-0 bg-light" style="object-fit:cover" onerror="this.style.display='none'"><div><strong>${n}</strong><div class="text-muted">${s}</div>${sharkCredit(k)}</div></li>`).join("");
+document.getElementById("sharkRelease").innerHTML = SHARK_RELEASE.map(([n, k]) =>
+  `<li class="py-2 border-bottom d-flex gap-2 align-items-center"><img src="fish/${k}.jpg" alt="${n}" loading="lazy" width="96" height="72" class="rounded-2 flex-shrink-0 bg-light" style="object-fit:cover" onerror="this.style.display='none'"><div><strong>${n}</strong><div class="text-danger fw-semibold">Prohibited · release</div>${sharkCredit(k)}</div></li>`).join("");
 const fishRow = ([n, s, b, k]) => { const c = FISH_CREDITS[k];
   return `<li class="py-2 border-bottom d-flex gap-2 align-items-center">`
     + `<img src="fish/${k}.jpg" alt="${n.replace(/&amp;/g, "and")}" loading="lazy" width="96" height="72" class="rounded-2 flex-shrink-0 bg-light" style="object-fit:cover" onerror="this.style.display='none'">`
