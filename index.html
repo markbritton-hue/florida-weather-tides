@@ -93,6 +93,7 @@
             <i class="fa-solid fa-anchor me-2"></i>Channel (Intracoastal &amp; sounds)</button></h3>
           <div id="fishChannel" class="accordion-collapse collapse" data-bs-parent="#fishAcc"><div class="accordion-body small">
             <div id="fishChannelNow" class="alert alert-info py-2"></div>
+            <div class="d-flex flex-wrap gap-2 mb-2 text-center fish-strip" data-fish="sheepshead:Sheepshead,redfish:Redfish,seatrout:Spotted seatrout,blackdrum:Black drum,graysnapper:Mangrove snapper"></div>
             <ul class="ps-3 mb-0">
               <li><strong>Moving water wins.</strong> Fish the hour or two either side of a tide change; current is strongest between tides and slack water is usually slow.</li>
               <li><strong>Where:</strong> dock and bridge pilings, mangrove shorelines, oyster bars, channel edges and drop-offs, and grass flats on a rising tide.</li>
@@ -107,6 +108,7 @@
             <i class="fa-solid fa-umbrella-beach me-2"></i>Ocean side (Gulf beach &amp; nearshore)</button></h3>
           <div id="fishOcean" class="accordion-collapse collapse" data-bs-parent="#fishAcc"><div class="accordion-body small">
             <div id="fishOceanNow" class="alert alert-info py-2"></div>
+            <div class="d-flex flex-wrap gap-2 mb-2 text-center fish-strip" data-fish="pompano:Pompano,spanishmackerel:Spanish mackerel,redfish:Redfish,graysnapper:Mangrove snapper"></div>
             <ul class="ps-3 mb-0">
               <li><strong>Surf and beach:</strong> work sandy troughs, sandbar edges and the first deeper gutter. Dawn and dusk are usually best.</li>
               <li><strong>Common catches:</strong> pompano, whiting, Spanish mackerel (cooler months), redfish and snook near the beach, plus sharks, so handle with care.</li>
@@ -318,6 +320,11 @@ const fishRow = ([n, s, b, k]) => { const c = FISH_CREDITS[k];
     + `<img src="fish/${k}.jpg" alt="${n.replace(/&amp;/g, "and")}" loading="lazy" width="96" height="72" class="rounded-2 flex-shrink-0 bg-light" style="object-fit:cover" onerror="this.style.display='none'">`
     + `<div><strong>${n}</strong><div class="text-muted">${s} · ${b}</div>`
     + `<div class="text-muted" style="font-size:.7rem">Photo: ${c.a} · <a href="${c.p}" target="_blank" rel="noopener">${c.l}</a></div></div></li>`; };
+document.querySelectorAll(".fish-strip").forEach(el => {
+  el.innerHTML = el.dataset.fish.split(",").map(p => { const [k, n] = p.split(":");
+    return `<div style="width:30%;min-width:92px;flex:1 1 92px"><img src="fish/${k}.jpg" alt="${n}" loading="lazy" class="rounded-2 w-100 bg-light" style="object-fit:cover;aspect-ratio:4/3" onerror="this.style.display='none'"><div style="font-size:.72rem" class="mt-1 fw-semibold">${n}</div></div>`; }).join("")
+    + `<div class="w-100 text-muted" style="font-size:.7rem">Photo credits are under What's in season.</div>`;
+});
 const CLOSED_NOW = [
   ["Snook", "closed Dec 1 through the end of February"],
   ["Gag grouper", "closed until Sept 1, 2027"],
