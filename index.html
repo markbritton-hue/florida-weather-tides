@@ -581,11 +581,26 @@ function showRain(c, m) {
   }
 }
 
+// Open-Meteo's daily weather_code is the WORST condition at any moment of the 24 h (a patch of morning fog makes the whole day "Fog").
+// Describe the daytime instead: rain/storm only if it shows in 2+ daytime hours (or any thunder), fog if 3+ hours, otherwise the average cloud cover.
+function dayCode(h, dl, i) {
+  const day = dl.time[i], idx = [];
+  h.time.forEach((t, k) => { if (t.startsWith(day) && t >= dl.sunrise[i] && t <= dl.sunset[i]) idx.push(k); });
+  if (!idx.length) return dl.weather_code[i];
+  const codes = idx.map(k => h.weather_code[k]);
+  const wet = codes.filter(c => c >= 51 && c !== 45 && c !== 48);
+  if (wet.some(c => c >= 95)) return Math.max(...wet);
+  if (wet.length >= 2) return Math.max(...wet);
+  if (codes.filter(c => c === 45 || c === 48).length >= 3) return 45;
+  const cloud = idx.reduce((s, k) => s + h.cloud_cover[k], 0) / idx.length;
+  return cloud < 20 ? 0 : cloud < 40 ? 1 : cloud < 75 ? 2 : 3;
+}
+
 async function loadWeather(lat, lon, label) {
   const u = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
     + `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,is_day,precipitation`
     + `&minutely_15=precipitation&forecast_minutely_15=12`
-    + `&hourly=temperature_2m,precipitation_probability,weather_code,is_day,wind_speed_10m,wind_direction_10m`
+    + `&hourly=temperature_2m,precipitation_probability,weather_code,is_day,wind_speed_10m,wind_direction_10m,cloud_cover`
     + `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant`
     + `&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&forecast_days=7`;
   const r = await fetch(u); if (!r.ok) throw new Error("weather " + r.status);
@@ -618,14 +633,14 @@ async function loadWeather(lat, lon, label) {
   cond.sun = dl.time.map((_, i) => ({rise: new Date(dl.sunrise[i]), set: new Date(dl.sunset[i])}));
   $("daily").innerHTML = dl.time.map((t,i) => {
     const day = i===0 ? "Today" : new Date(t+"T12:00").toLocaleDateString([], {weekday:"short"});
-    const [tx, icn] = wmo(dl.weather_code[i]);
+    const [tx, icn] = wmo(dayCode(h, dl, i));
     return `<div class="d-flex align-items-center py-2 border-bottom"><div style="width:60px" class="fw-semibold">${day}</div>`
       + `<div style="width:40px"><i class="fa-solid ${icn}"></i></div><div class="flex-grow-1 small text-muted">${tx}`
       + `<div class="text-secondary" style="font-size:.75rem" title="Wind from ${compass(dl.wind_direction_10m_dominant[i])}, max sustained / max gust">`
       + `<i class="fa-solid fa-location-arrow" style="font-size:.65rem;transform:rotate(${Math.round(dl.wind_direction_10m_dominant[i]) + 135}deg)"></i> `
       + `${compass(dl.wind_direction_10m_dominant[i])} ${Math.round(dl.wind_speed_10m_max[i])} mph, gusts ${Math.round(dl.wind_gusts_10m_max[i])}</div></div>`
       + `<div class="small text-primary me-3">${dl.precipitation_probability_max[i]}%</div>`
-      + `<div>${Math.round(dl.temperature_2m_max[i])}° <span class="text-muted">${Math.round(dl.temperature_2m_min[i])}°</span></div></div>`;
+      + `<div class="text-nowrap flex-shrink-0">${Math.round(dl.temperature_2m_max[i])}° <span class="text-muted">${Math.round(dl.temperature_2m_min[i])}°</span></div></div>`;
   }).join("");
 }
 
