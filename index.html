@@ -35,6 +35,7 @@
   </div>
 
   <div id="status" class="alert alert-info">Getting your location…</div>
+  <div id="updated" class="small text-white-50 text-end mb-2 d-none"></div>
 
   <div id="app" class="d-none">
     <div id="alerts"></div>
@@ -202,18 +203,43 @@ function locate() {
     {timeout:10000, maximumAge:300000});
 }
 
-async function load(lat, lon, label) {
-  setStatus("Loading weather and tides…");
+let lastPos = null, lastLoad = 0, loading = false;
+async function load(lat, lon, label, quiet=false) {
+  if (loading) return;
+  loading = true; lastPos = {lat, lon, label};
+  if (!quiet) setStatus("Loading weather and tides…");
+  const hs = $("hourly").scrollLeft;
   try {
-    cond.tide = null; cond.preds = null;
+    if (!quiet) { cond.tide = null; cond.preds = null; }
     await Promise.all([loadWeather(lat, lon, label), loadTides(lat, lon), loadAlerts(lat, lon)]);
     renderFishing();
     renderSeasons(lat, lon);
     renderBestTimes();
     setStatus(""); $("app").classList.remove("d-none");
-    loadRadar(lat, lon);   // after the page is visible: Leaflet needs a laid-out container. Best-effort.
-  } catch (e) { console.error(e); setStatus("Could not load data: " + e.message, "danger"); }
+    $("hourly").scrollLeft = hs;
+    lastLoad = Date.now();
+    $("updated").textContent = "Updated " + tm(lastLoad) + " · refreshes every 5 min";
+    $("updated").classList.remove("d-none");
+    loadRadar(lat, lon, quiet);   // after the page is visible: Leaflet needs a laid-out container. Best-effort.
+  } catch (e) {
+    console.error(e);
+    if (!quiet) setStatus("Could not load data: " + e.message, "danger");   // a failed background refresh keeps the old data on screen
+  } finally { loading = false; }
 }
+
+// Auto refresh every 5 minutes, and when you come back to the app after it sat in the background.
+const REFRESH_MS = 5 * 60 * 1000;
+function autoRefresh() {
+  if (!lastPos || document.hidden || Date.now() - lastLoad < REFRESH_MS - 5000) return;
+  const again = (lat, lon) => load(lat, lon, lastPos.label, true);
+  if (!navigator.geolocation) return again(lastPos.lat, lastPos.lon);
+  navigator.geolocation.getCurrentPosition(      // pick up movement (boat, drive); fall back to the last position
+    p => again(p.coords.latitude, p.coords.longitude),
+    () => again(lastPos.lat, lastPos.lon),
+    {timeout:8000, maximumAge:60000});
+}
+setInterval(autoRefresh, 30000);
+document.addEventListener("visibilitychange", autoRefresh);
 
 // Radar: RainViewer composite tiles (zoom 7 max) over a CARTO base map, animated over past frames.
 let map = null, marker = null, radarLayers = [], radarIdx = 0, radarTimer = null, radarFrames = [];
@@ -483,7 +509,7 @@ const set2 = (trend, txt, src) => trend === "moving away"
   ? setRain("bg-info-subtle text-info-emphasis", "fa-cloud-sun-rain", txt, src)
   : setRain("bg-warning text-dark", "fa-umbrella", txt, src);
 
-async function loadRadar(lat, lon) {
+async function loadRadar(lat, lon, quiet=false) {
   const msg = $("radarMsg");
   let j;
   try {
@@ -507,7 +533,7 @@ async function loadRadar(lat, lon) {
         maxZoom:10,
         attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
     }
-    map.setView([lat, lon], 7);
+    if (!quiet || !map._loaded) map.setView([lat, lon], 7);   // a background refresh doesn't undo the user's panning/zooming
     map.invalidateSize();
     if (marker) marker.remove();
     marker = L.circleMarker([lat, lon], {radius:7, color:"#fff", weight:3, fillColor:"#0d6efd", fillOpacity:1}).addTo(map);
